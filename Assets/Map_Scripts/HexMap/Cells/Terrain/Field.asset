@@ -21,3 +21,5 @@ MonoBehaviour:
   <Icon>k__BackingField: {fileID: 0}
   <movementCost>k__BackingField: 1
   <isWalkable>k__BackingField: 1
+  <MinResources>k__BackingField: 0
+  <MaxResources>k__BackingField: 2

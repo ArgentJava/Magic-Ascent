@@ -1,24 +1,56 @@
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
+/// <summary>
+/// The gameplay data for one hex on the map. Stored (serialized) in <see cref="HexGrid"/>,
+/// so edits made in the Editor are saved with the scene.
+///
+/// Change a cell through its setters (SetTerrainType, SetResources, SetOwner, ...):
+/// they notify the grid, which fires <see cref="HexGrid.OnCellChanged"/> and refreshes the tile's visuals.
+/// </summary>
 [Serializable]
 public class HexCell
 {
+    /// <summary>Owner value for a tile nobody controls.</summary>
+    public const int NoOwner = -1;
+
     [Header("Cell Properties")]
     [SerializeField] private HexOrientation orientation;
-    [field: SerializeField] public HexGrid Grid { get; set; }
+    [field: NonSerialized] public HexGrid Grid { get; set; }
     [field: SerializeField] public float HexSize { get; set; }
     [field: SerializeField] public TerrainType TerrainType { get; private set; }
     [field: SerializeField] public Vector2 OffsetCoordinates { get; set; }
     [field: SerializeField] public Vector3 CubeCoordinates { get; private set; }
     [field: SerializeField] public Vector2 AxialCoordinates { get; private set; }
-    [field: NonSerialized] public List<HexCell> Neighbours { get; private set; }
 
+    [Header("Gameplay")]
+    [SerializeField, Min(0)] private int resources;
+    [SerializeField] private int ownerId = NoOwner;
+    [Tooltip("If true, map generation will not overwrite this tile (use for hand-balanced tiles).")]
+    [SerializeField] private bool locked;
 
-    private Transform terrain;
+    [Header("Scene")]
+    [SerializeField] private HexTile tile;
 
+    /// <summary>Neighbouring cells that exist on the grid. Filled by <see cref="HexGrid"/>.</summary>
+    public List<HexCell> Neighbours => neighbours ??= new List<HexCell>();
+    [NonSerialized] private List<HexCell> neighbours;
+
+    public int X => (int)OffsetCoordinates.x;
+    public int Y => (int)OffsetCoordinates.y;
+    public HexOrientation Orientation => orientation;
+
+    public int Resources => resources;
+    public int OwnerId => ownerId;
+    public bool HasOwner => ownerId != NoOwner;
+    public bool Locked { get => locked; set => locked = value; }
+    public bool CanBeOccupied => TerrainType != null && TerrainType.CanBeOccupied;
+    public HexTile Tile { get => tile; set => tile = value; }
+
+    /// <summary>World-space centre of this cell.</summary>
+    public Vector3 WorldCenter =>
+        HexMetrics.Center(HexSize, X, Y, orientation) + (Grid != null ? Grid.transform.position : Vector3.zero);
 
     public void SetCoordinates(Vector2 offsetCoordinates, HexOrientation orientation)
     {
@@ -26,77 +58,90 @@ public class HexCell
         OffsetCoordinates = offsetCoordinates;
         CubeCoordinates = HexMetrics.OffsetToCube(offsetCoordinates, orientation);
         AxialCoordinates = HexMetrics.CubeToAxial(CubeCoordinates);
-
     }
 
-    public void SetTerrainType(TerrainType terrainType)
+    /// <summary>
+    /// Changes the terrain. If <paramref name="rerollResources"/> is true the resource count is
+    /// re-rolled from the new terrain's range; otherwise it is clamped to 0 on terrain that
+    /// holds no resources (Mountain, Water).
+    /// </summary>
+    public void SetTerrainType(TerrainType terrainType, bool rerollResources = false, System.Random rng = null)
     {
         TerrainType = terrainType;
 
-        // Update pathfinding state based on terrain properties
-        
-        //Uncomment this when working with states !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-        /*
-        if (pathfindingState != null && terrainType != null)
+        if (terrainType == null || terrainType.MaxResources <= 0)
         {
-            pathfindingState.UpdateFromTerrain(terrainType);
+            resources = 0;
         }
-        */
+        else if (rerollResources)
+        {
+            resources = terrainType.RollResources(rng ?? new System.Random());
+        }
+
+        // Nobody can stand on impassable terrain.
+        if (!CanBeOccupied)
+        {
+            ownerId = NoOwner;
+        }
+
+        NotifyChanged(HexCellChange.Terrain);
     }
 
-    public void CreateTerrain()
+    public void SetResources(int amount)
     {
-        if (TerrainType == null)
-        {
-            Debug.LogError("TerrainType is null");
-            return;
-        }
-        if (Grid == null)
-        {
-            Debug.LogError("Grid is null");
-            return;
-        }
-        if (HexSize == 0)
-        {
-            Debug.LogError("HexSize is 0");
-            return;
-        }
-        if (TerrainType.Prefab == null)
-        {
-            Debug.LogError("TerrainType Prefab is null");
-            return;
-        }
-
-        Vector3 centrePosition = HexMetrics.Center(
-            HexSize,
-            (int)OffsetCoordinates.x,
-            (int)OffsetCoordinates.y, orientation
-            ) + Grid.transform.position;
-
-        terrain = UnityEngine.Object.Instantiate(
-            TerrainType.Prefab,
-            centrePosition,
-            Quaternion.identity,
-            Grid.transform
-            );
-        terrain.gameObject.layer = LayerMask.NameToLayer("Grid");
-
-        //TODO: Adjust the size of the prefab to the size of the grid cell
-
-        if (orientation == HexOrientation.FlatTop)
-        {
-            terrain.Rotate(new Vector3(0, 30, 0));
-        }
-        //Temporary random rotation to make the terrain look more natural
-        int randomRotation = UnityEngine.Random.Range(0, 6);
-        terrain.Rotate(new Vector3(0, randomRotation * 60, 0));
+        resources = Mathf.Max(0, amount);
+        NotifyChanged(HexCellChange.Resources);
     }
 
-    public void ClearTerrain()
+    /// <summary>Removes up to <paramref name="amount"/> resources and returns how many were removed.</summary>
+    public int TakeResources(int amount)
     {
-        if (terrain != null)
+        int taken = Mathf.Clamp(amount, 0, resources);
+        if (taken > 0)
         {
-            UnityEngine.Object.Destroy(terrain.gameObject);
+            resources -= taken;
+            NotifyChanged(HexCellChange.Resources);
+        }
+        return taken;
+    }
+
+    public void SetOwner(int playerId)
+    {
+        ownerId = playerId;
+        NotifyChanged(HexCellChange.Owner);
+    }
+
+    public void ClearOwner() => SetOwner(NoOwner);
+
+    /// <summary>Sets all values at once without firing events (used by generation / loading).</summary>
+    public void SetDataSilently(TerrainType terrainType, int resourceCount, int owner)
+    {
+        TerrainType = terrainType;
+        resources = Mathf.Max(0, resourceCount);
+        ownerId = owner;
+    }
+
+    private void NotifyChanged(HexCellChange change)
+    {
+        if (Grid != null)
+        {
+            Grid.NotifyCellChanged(this, change);
         }
     }
+
+    public override string ToString()
+    {
+        string terrain = TerrainType != null ? TerrainType.DisplayName : "None";
+        return $"[{X},{Y}] {terrain} res={resources} owner={(HasOwner ? ownerId.ToString() : "-")}";
+    }
+}
+
+[Flags]
+public enum HexCellChange
+{
+    None = 0,
+    Terrain = 1,
+    Resources = 2,
+    Owner = 4,
+    All = Terrain | Resources | Owner
 }

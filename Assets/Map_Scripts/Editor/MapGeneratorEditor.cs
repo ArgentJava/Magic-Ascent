@@ -1,49 +1,41 @@
-using UnityEngine;
 using UnityEditor;
-using System.Collections.Generic;
-using System.Linq;
-using System.IO;
+using UnityEditor.SceneManagement;
+using UnityEngine;
 
 [CustomEditor(typeof(MapGenerator))]
 public class MapGeneratorEditor : Editor
 {
-    private MapGenerator mapGen;
+    public override void OnInspectorGUI()
+    {
+        DrawDefaultInspector();
 
-    // Foldout states
-    private bool showBasicSettings = true;
-    private bool showNoiseSettings = true;
-    private bool showBiomeSettings = true;
-    private bool showPreview = true;
-    private bool showStatistics = false;
-    private bool showPresets = false;
+        MapGenerator mapGen = (MapGenerator)target;
+        EditorGUILayout.Space(8);
+        EditorGUILayout.HelpBox(
+            "Generate overwrites every tile that isn't Locked. Tiles you edit on the HexGrid are locked automatically.",
+            MessageType.None);
 
-    // Preview settings
-    private int previewOctave = -1; // -1 means show all octaves
-    private Texture2D previewTexture;
-    private Texture2D noisePreviewTexture;
-    private bool showNoisePreview = true;
-    private bool showColorPreview = true;
+        using (new EditorGUILayout.HorizontalScope())
+        {
+            if (GUILayout.Button("Generate Map"))
+            {
+                Undo.RecordObjects(new Object[] { mapGen, mapGen.hexGrid != null ? mapGen.hexGrid : (Object)mapGen }, "Generate Map");
+                mapGen.GenerateMap();
+                MarkDirty(mapGen);
+            }
+            if (GUILayout.Button("Reroll Resources"))
+            {
+                Undo.RecordObjects(new Object[] { mapGen, mapGen.hexGrid != null ? mapGen.hexGrid : (Object)mapGen }, "Reroll Resources");
+                mapGen.RerollResources();
+                MarkDirty(mapGen);
+            }
+        }
+    }
 
-    // Comparison
-    private int comparisonSeed = 0;
-    private Texture2D comparisonTexture;
-
-    // Statistics
-    private Dictionary<TerrainType, int> terrainCounts;
-    private Dictionary<TerrainType, float> terrainPercentages;
-
-    // Serialized properties
-    private SerializedProperty widthProp;
-    private SerializedProperty heightProp;
-    private SerializedProperty noiseScaleProp;
-    private SerializedProperty octavesProp;
-    private SerializedProperty persistanceProp;
-    private SerializedProperty lacunarityProp;
-    private SerializedProperty seedProp;
-    private SerializedProperty offsetProp;
-    private SerializedProperty autoUpdateProp;
-    private SerializedProperty useHexGridProp;
-    private SerializedProperty generateMapOnStartProp;
-    private SerializedProperty useThreadedGenerationProp;
-    private SerializedProperty biomesProp;
+    private static void MarkDirty(MapGenerator mapGen)
+    {
+        EditorUtility.SetDirty(mapGen);
+        if (mapGen.hexGrid != null) EditorUtility.SetDirty(mapGen.hexGrid);
+        if (!Application.isPlaying) EditorSceneManager.MarkSceneDirty(mapGen.gameObject.scene);
+    }
 }

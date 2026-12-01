@@ -100,7 +100,6 @@ public class HexGridMeshGenerator : MonoBehaviour
         GetComponent<MeshCollider>().sharedMesh = mesh;
 
         int gridLayerIndex = GetLayerIndex(layermask);
-        Debug.Log("Layer Index: " + gridLayerIndex);
 
         gameObject.layer = gridLayerIndex;
     }
@@ -116,12 +115,10 @@ public class HexGridMeshGenerator : MonoBehaviour
     private int GetLayerIndex(LayerMask layerMask)
     {
         int layerMaskValue = layerMask.value;
-        Debug.Log("Layer Mask Value: " + layerMaskValue);
         for(int i = 0; i < 32; i++)
         {
             if (((1 << i) & layerMaskValue) != 0)
             {
-                Debug.Log("Layer Index Loop: " + i);
                 return i;
             }
         }
@@ -130,22 +127,19 @@ public class HexGridMeshGenerator : MonoBehaviour
 
     private void OnLeftMouseClick(RaycastHit hit)
     {
-        Debug.Log("Hit object: " + hit.transform.name + " at position " + hit.point);
-        float localX = hit.point.x - hit.transform.position.x;
-        float localZ = hit.point.z - hit.transform.position.z;
-        //Debug.Log("Hex position: " + HexMetrics.CoordinateToAxial(localX, localZ, grid.HexSize, grid.Orientation));
-        Debug.Log("Offset Position: " + HexMetrics.CoordinateToOffset(localX, localZ, hexGrid.HexSize, hexGrid.Orientation));
+        HexCell cell = hexGrid.GetCellAtWorldPosition(hit.point);
+        Debug.Log(cell != null ? "Clicked " + cell : "Clicked outside the map at " + hit.point);
     }
 
     private void OnRightMouseClick(RaycastHit hit)
     {
-        float localX = hit.point.x - hit.transform.position.x;
-        float localZ = hit.point.z - hit.transform.position.z;
-
-        Vector2 location = HexMetrics.CoordinateToOffset(localX, localZ, hexGrid.HexSize, hexGrid.Orientation);
-        Vector3 center = HexMetrics.Center(hexGrid.HexSize, (int)location.x, (int)location.y, hexGrid.Orientation);
-        Debug.Log("Right Clicked on Hex: " + location);
-        Instantiate(explosionTest, center, Quaternion.identity);
+        HexCell cell = hexGrid.GetCellAtWorldPosition(hit.point);
+        if (cell == null) return;
+        Debug.Log("Right Clicked on Hex: " + cell);
+        if (explosionTest != null)
+        {
+            Instantiate(explosionTest, cell.WorldCenter, Quaternion.identity);
+        }
     }
     // -- End of Functions --------------------------------------------------------------------------------------------------//
 }
