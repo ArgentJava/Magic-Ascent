@@ -16,6 +16,13 @@ public class OppHP : MonoBehaviour
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
+        // In a game, the opponent's HP comes from the save and persists between battles.
+        if (GameSession.IsActive)
+        {
+            maxHP = GameSession.Current.opponent.maxHealth;
+            currentHP = GameSession.Current.opponent.health;
+            return;
+        }
         maxHP = 100;
         currentHP = 75;
     }

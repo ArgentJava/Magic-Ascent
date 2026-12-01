@@ -17,6 +17,13 @@ public class PlayerHP : MonoBehaviour
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
+        // In a game, HP comes from the save and persists between battles.
+        if (GameSession.IsActive)
+        {
+            maxHP = GameSession.Current.player.maxHealth;
+            currentHP = GameSession.Current.player.health;
+            return;
+        }
         maxHP = 100;
         currentHP = 93;
     }

@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bb82c9ecaacfda14296eabeff31bddba, type: 3}
+  m_Name: Dwarf
+  m_EditorClassIdentifier: Assembly-CSharp::HeroDefinition
+  displayName: Dwarf
+  description: Stubborn, sturdy, and well equipped.
+  portrait: {fileID: 21300000, guid: 62c08b1d7e5aa3842b70b78a160569bb, type: 3}
+  colour: {r: 0.8509804, g: 0.5411765, b: 0.23529412, a: 1}
+  actionsPerTurn: 3
+  cardsDrawnPerTurn: 1
+  startingHandSize: 5
+  maxHealth: 100
+  startingDeck:
+  - cardId: 7
+    count: 25
