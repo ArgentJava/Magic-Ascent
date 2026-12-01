@@ -16,6 +16,9 @@ public class TurnSystem : MonoBehaviour
 
     public static bool startTurn;
 
+    /// <summary>Raised when the opponent's battle turn begins (the opponent draws then).</summary>
+    public static event System.Action OnOpponentTurnStarted;
+
     void Start()
     {
         isYourTurn = true;
@@ -42,6 +45,17 @@ public class TurnSystem : MonoBehaviour
         manaText.text = currentMana + "/" + maxMana;
     }
 
+    /// <summary>Resets turn and mana counters for a new battle.</summary>
+    public void ResetForBattle()
+    {
+        isYourTurn = true;
+        isOpponentTurn = false;
+        turnCount = 1;
+        maxMana = 1;
+        currentMana = 1;
+        startTurn = false;
+    }
+
     public void EndYourTurn()
     {
         if (isYourTurn == true)
@@ -49,6 +63,7 @@ public class TurnSystem : MonoBehaviour
             isOpponentTurn = true;
             isYourTurn = false;
             turnCount += 1;
+            OnOpponentTurnStarted?.Invoke();
         }
         else { /*Do nothing. Preferrably button is disabled*/ }
     }

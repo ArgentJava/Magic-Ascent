@@ -5,34 +5,35 @@ using UnityEngine;
 public class CardDatabase : MonoBehaviour
 {
     public static List<Card> cardList = new();
-    
+
     void Awake()
     {
-        /*Card formatting
-        cardList.Add(new Card([cardID], "[cardName]", [cardCost], [cardHealth], [cardPower], "[cardDescription]"));
-        */
-        //Minion Cards -------------------------------------------------------------------------------------------//
-        cardList.Add(new Card(0, "Name", 0, 0, 0, "Description", Resources.Load<Sprite>("Minions/matMinionHarvester") )); //This is an example card
-
-        //Invoker
-        cardList.Add(new Card(1, "Invoker_minion_1", 1, 1, 2, "Weak invoker minion", Resources.Load<Sprite>("Minions/matMinionInvoker") ));
-        cardList.Add(new Card(2, "Invoker_minion_2", 2, 4, 4, "Stronger invoker minion", Resources.Load<Sprite>("Minions/matMinionInvoker") ));
-
-        //Harvester
-        cardList.Add(new Card(3, "Harvester_minion_1", 1, 1, 2, "Weak harvester minion", Resources.Load<Sprite>("Minions/matMinionHarvester") ));
-        cardList.Add(new Card(4, "Harvester_minion_2", 4, 6, 1, "Stronger harvester minion", Resources.Load<Sprite>("Minions/matMinionHarvester") ));
-
-        //Cultist
-        cardList.Add(new Card(5, "Cultist_minion_1", 1, 1, 1, "Weak cultist minion", Resources.Load<Sprite>("Minions/matMinionCultist") ));
-        cardList.Add(new Card(6, "Cultist_minion_2", 1, 1, 1, "Stronger cultist minion", Resources.Load<Sprite>("Minions/matMinionCultist") ));
-
-        //Dwarf
-        cardList.Add(new Card(7, "Dwarf_minion_1", 1, 1, 1, "Weak dwarf minion", Resources.Load<Sprite>("Minions/matMinionDwarf") ));
-        cardList.Add(new Card(8, "Dwarf_minion_2", 1, 1, 1, "Stronger dwarf minion", Resources.Load<Sprite>("Minions/matMinionDwarf") ));
-
-        
-        //--------------------------------------------------------------------------------------------------------//
-
+        Rebuild();
     }
 
+    /// <summary>
+    /// Fills cardList from the CardLibrary asset (Assets/Resources/CardLibrary.asset).
+    /// Edit, add or balance cards there in the Inspector. cardList[id] is the card with that id.
+    /// </summary>
+    public static void Rebuild()
+    {
+        cardList.Clear();
+        CardLibrary library = CardLibrary.Load();
+        if (library == null)
+        {
+            Debug.LogError("CardDatabase: no CardLibrary asset found at Assets/Resources/CardLibrary.asset");
+            return;
+        }
+
+        int maxId = -1;
+        foreach (CardEntry entry in library.cards) maxId = Mathf.Max(maxId, entry.id);
+
+        for (int id = 0; id <= maxId; id++)
+        {
+            CardEntry entry = library.Get(id);
+            cardList.Add(entry != null
+                ? entry.ToCard()
+                : new Card(id, $"Missing card {id}", 0, 0, 0, "No card with this id in the CardLibrary", null));
+        }
+    }
 }
